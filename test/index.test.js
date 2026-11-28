@@ -20,12 +20,12 @@ describe('normalizeHumanName()', () => {
         test('Should handle religious and formal titles', () => {
             expect(normalizeHumanName('rev brown')).toBe('Rev. Brown');
             expect(normalizeHumanName('rabbi cohen')).toBe('Rabbi. Cohen');
-            expect(normalizeHumanName('sister mary')).toBe('Sister. Mary');
+            expect(normalizeHumanName('sister mary agnes')).toBe('Sister. Mary Agnes');
         });
 
         test('Should handle international honorifics', () => {
             expect(normalizeHumanName('herr schmidt')).toBe('Herr. Schmidt');
-            expect(normalizeHumanName('don corleone')).toBe('Don. Corleone');
+            expect(normalizeHumanName('don vito corleone')).toBe('Don. Vito Corleone');
         });
 
         test('Should handle "St" as a title', () => expect(normalizeHumanName('st john')).toBe('St. John'));
@@ -139,6 +139,39 @@ describe('normalizeHumanName()', () => {
     describe('Hyphenated Names', () => {
         test('Should capitalize both sides of a hyphen', () => expect(normalizeHumanName('smith-jones')).toBe('Smith-Jones'));
         test('should handle Mc/Mac logic inside hyphenated segments', () => expect(normalizeHumanName('jean-mcdonald')).toBe('Jean-McDonald'));
+    });
+
+    // --| Section: Regression Cases
+    describe('Regression Cases', () => {
+        test('Should not treat honorific-like names as titles when last or removed from the list', () => {
+            expect(normalizeHumanName('dean smith')).toBe('Dean Smith');
+            expect(normalizeHumanName('jane lord')).toBe('Jane Lord');
+            expect(normalizeHumanName('dr')).toBe('Dr');
+            expect(normalizeHumanName('don draper')).toBe('Don Draper');
+            expect(normalizeHumanName('lady gaga')).toBe('Lady Gaga');
+            expect(normalizeHumanName('sister mary')).toBe('Sister Mary');
+        });
+
+        test('Should not treat a leading Roman-numeral-like word as a numeral', () => {
+            expect(normalizeHumanName('xi jinping')).toBe('Xi Jinping');
+            expect(normalizeHumanName('vi nguyen')).toBe('Vi Nguyen');
+            expect(normalizeHumanName('jinping xi')).toBe('Jinping Xi');
+            expect(normalizeHumanName('king henry vi')).toBe('King Henry VI');
+            expect(normalizeHumanName('pope pius xi')).toBe('Pope Pius XI');
+        });
+
+        test('Should not apply Mac prefix casing to excluded names', () => {
+            expect(normalizeHumanName('machado')).toBe('Machado');
+            expect(normalizeHumanName('maria macias')).toBe('Maria Macias');
+            expect(normalizeHumanName('mackey')).toBe('Mackey');
+        });
+
+        test('Should treat "do" as a name or particle unless typed as uppercase DO suffix', () => {
+            expect(normalizeHumanName('nguyen do')).toBe('Nguyen Do');
+            expect(normalizeHumanName('maria do carmo')).toBe('Maria do Carmo');
+            expect(normalizeHumanName('John Smith DO')).toBe('John Smith DO');
+            expect(normalizeHumanName('NGUYEN DO')).toBe('Nguyen Do');
+        });
     });
 
     // --| Section: Stress Tests and Edge Cases

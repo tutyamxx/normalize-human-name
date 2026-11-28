@@ -1,6 +1,6 @@
 /**
  * normalize-human-name - 🎓 Normalize real human names the way they’re actually written — fixes casing, particles, honorifics, suffixes, hyphenation, Mc/Mac and O’ prefixes into clean, properly formatted names.
- * @version: v1.1.1
+ * @version: v1.1.2
  * @link: https://github.com/tutyamxx/normalize-human-name
  * @license: MIT
  **/
@@ -31,10 +31,10 @@ const normalizeHumanName = (fullName) => {
         honorifics: new Set([
             'mr', 'mrs', 'ms', 'dr', 'prof', 'sir', 'madam', 'lord', 'lady', 'st',
             'rev', 'fr', 'sister', 'br', 'rabbi', 'imam', 'pastor', 'mstr', 'don', 'dona',
-            'assoc', 'asst', 'dean', 'gen', 'col', 'maj', 'capt', 'lt', 'sgt', 'herr', 'frau'
+            'assoc', 'asst', 'gen', 'col', 'maj', 'capt', 'lt', 'sgt', 'herr', 'frau'
         ]),
         suffixes: new Set([
-            'jr', 'sr', 'phd', 'md', 'esq', 'dds', 'dvm', 'do',
+            'jr', 'sr', 'phd', 'md', 'esq', 'dds', 'dvm',
             'rn', 'np', 'pa', 'pharmd', 'cpa', 'cfa', 'mba', 'jd', 'obe', 'mbe'
         ]),
         particles: new Set([
@@ -48,7 +48,20 @@ const normalizeHumanName = (fullName) => {
     const romanNumeralRegex = /^(?:X{0,3})(?:IX|IV|V?I{0,3})$/i;
 
     // --| List of common names starting with Mac that are NOT prefixes
-    const macExclusions = new Set(['macy', 'mace', 'mack']);
+    const macExclusions = new Set(['macy', 'mace', 'mack', 'machado', 'macedo', 'maceda', 'maciel', 'macias', 'macario', 'mackey', 'macon', 'macron']);
+
+    // --| Titles that are also common names; treated as titles only when followed by 2+ tokens (e.g. 'Don Vito Corleone' vs 'Don Draper')
+    const ambiguousTitles = new Set(['don', 'dona', 'lady', 'lord', 'sister', 'gen', 'col', 'maj']);
+
+    // --| Numerals that are also names (e.g. 'Xi Jinping'); treated as numerals only after a regnal name (e.g. 'Henry VI')
+    const ambiguousNumerals = new Set(['xi', 'vi']);
+    const regnalNames = new Set([
+        'henry', 'louis', 'pius', 'george', 'edward', 'charles', 'william', 'john', 'paul', 'leo', 'james',
+        'richard', 'philip', 'alexander', 'frederick', 'gregory', 'benedict', 'clement', 'innocent', 'urban', 'nicholas', 'peter', 'stephen'
+    ]);
+
+    // --| 'DO' is a suffix only when typed uppercase in a mixed-case input (e.g. 'John Smith DO' vs 'Nguyen Do')
+    const isAllCaps = normalized === normalized?.toUpperCase?.();
 
     const capitalize = (word) => word ? word?.charAt?.(0)?.toUpperCase?.() + word?.slice?.(1)?.toLowerCase?.() : '';
 
@@ -56,17 +69,22 @@ const normalizeHumanName = (fullName) => {
 
     return tokens?.map?.((token, index, allTokens) => {
         const cleanToken = token?.toLowerCase?.()?.replace?.(/'/g, '’');
-        const isBoundary = index === 0 || index === allTokens?.length - 1;
+        const isLast = index === allTokens?.length - 1;
+        const isBoundary = index === 0 || isLast;
 
         // --| Handle Titles
-        if (categories?.honorifics?.has?.(cleanToken)) return capitalize(cleanToken) + '.';
+        if (!isLast && categories?.honorifics?.has?.(cleanToken) && !(ambiguousTitles?.has?.(cleanToken) && index > allTokens?.length - 3)) {
+            return capitalize(cleanToken) + '.';
+        }
 
         // --| Handle Middle Particles (Check this BEFORE Roman Numerals to catch 'di')
         if (categories?.particles?.has?.(cleanToken) && !isBoundary) return cleanToken;
 
         // --| Handle Suffixes & Roman Numerals (Exclude 'di' as a numeral to be safe)
-        const isRoman = romanNumeralRegex.test(cleanToken) && cleanToken !== 'di';
-        if (categories?.suffixes?.has?.(cleanToken) || isRoman) return cleanToken?.toUpperCase?.();
+        const isAmbiguousNumeral = ambiguousNumerals?.has?.(cleanToken) && !regnalNames?.has?.(allTokens?.[index - 1]?.toLowerCase?.());
+        const isRoman = index > 0 && romanNumeralRegex.test(cleanToken) && cleanToken !== 'di' && !isAmbiguousNumeral;
+        const isDoSuffix = isLast && index > 0 && token === 'DO' && !isAllCaps;
+        if (categories?.suffixes?.has?.(cleanToken) || isRoman || isDoSuffix) return cleanToken?.toUpperCase?.();
 
         // --| Handle Complex Names
         return cleanToken?.split?.(/([-’])/)?.map?.(segment => {
